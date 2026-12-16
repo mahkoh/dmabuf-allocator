@@ -50,6 +50,7 @@ type BoCreateWithModifiers2 =
     unsafe extern "C" fn(*mut RawDevice, u32, u32, u32, *const u64, c_uint, u32) -> *mut RawBo;
 type BoDestroy = unsafe extern "C" fn(*mut RawBo);
 type BoGetFd = unsafe extern "C" fn(*mut RawBo) -> c_int;
+type BoGetFdForPlane = unsafe extern "C" fn(*mut RawBo, c_int) -> c_int;
 type BoGetModifier = unsafe extern "C" fn(*mut RawBo) -> u64;
 type BoGetPlaneCount = unsafe extern "C" fn(*mut RawBo) -> c_int;
 type BoGetOffset = unsafe extern "C" fn(*mut RawBo, c_int) -> u32;
@@ -67,6 +68,7 @@ struct Library {
     bo_get_plane_count: BoGetPlaneCount,
     bo_get_offset: BoGetOffset,
     bo_get_stride_for_plane: BoGetStrideForPlane,
+    bo_get_fd_for_plane: BoGetFdForPlane,
 }
 
 fn symbol(library: *mut c_void, name: &CStr) -> *mut c_void {
@@ -109,6 +111,7 @@ fn load_library() -> Library {
             c"gbm_bo_get_stride_for_plane",
             BoGetStrideForPlane
         ),
+        bo_get_fd_for_plane: function!(library, c"gbm_bo_get_fd_for_plane", BoGetFdForPlane),
     }
 }
 
@@ -130,6 +133,12 @@ impl Bo<'_> {
     fn export(&self) -> OwnedFd {
         let fd = unsafe { (library().bo_get_fd)(self.bo.as_ptr()) };
         assert!(fd >= 0, "gbm_bo_get_fd failed");
+        unsafe { OwnedFd::from_raw_fd(fd) }
+    }
+
+    fn export_plane(&self, plane: c_int) -> OwnedFd {
+        let fd = unsafe { (library().bo_get_fd_for_plane)(self.bo.as_ptr(), plane) };
+        assert!(fd >= 0, "gbm_bo_get_fd_for_plane failed");
         unsafe { OwnedFd::from_raw_fd(fd) }
     }
 
@@ -297,6 +306,9 @@ impl GbmDevice {
         };
         let fd = bo.export();
         let traced: Vec<Traced> = drm::stop_recording();
+        if self.description.driver == "etnaviv" && fourcc == u32::from_le_bytes(*b"NV12") {
+            drop(bo.export_plane(1));
+        }
         drop(fd);
         let planes = bo.planes();
         let modifier = bo.modifier();
