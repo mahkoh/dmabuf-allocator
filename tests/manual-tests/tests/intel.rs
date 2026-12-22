@@ -724,10 +724,10 @@ fn dg2_rc_ccs_cc_has_a_clear_color_plane() {
 }
 
 #[test]
-fn dg2_rc_ccs_cc_keeps_only_used_tiles_of_the_last_row() {
+fn dg2_rc_ccs_cc_keeps_all_tiles_of_the_last_row() {
     let request = ar24(&[I915_FORMAT_MOD_4_TILED_DG2_RC_CCS_CC], 90, 96);
     let expected = Allocated {
-        pitches: vec![pitch(0, 512), pitch(45056, 64)],
+        pitches: vec![pitch(0, 512), pitch(49152, 64)],
         calls: vec![create_ext(65536, 0, &[DEVICE_REGION], None)],
     };
     assert_eq!(allocated(DG2, &request), expected);
