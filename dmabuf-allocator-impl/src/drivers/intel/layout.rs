@@ -113,7 +113,7 @@ pub fn compute_layout(config: &Config<'_>, modifier: u64, info: &DeviceInfo) -> 
         let width_el = width.div_ceil(plane.block_width as u64);
         let height_el = height.div_ceil(plane.block_height as u64);
         let stride = align(width_el * bits / 8, stride_align);
-        let size = if info.verx10 == 120 && has_aux {
+        let size = if has_ccs(modifier) || config.scanout {
             align(height_el, tile_h) * stride
         } else {
             let x_tl = (width_el - 1) * (bpb / 8) / tile_w;
